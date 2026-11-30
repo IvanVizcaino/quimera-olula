@@ -1,5 +1,5 @@
 import { nombreMenu, useTComponentes } from "../i18n/textos.ts";
-import { disponibleEnSaas, ElementoMenu, ElementoMenuHijo, pluginsActivos } from "@olula/lib/menu.ts";
+import { ElementoMenu, ElementoMenuHijo, visibleEnMenu } from "@olula/lib/menu.ts";
 import { puedeAlguna } from "@olula/lib/dominio.ts";
 import { usePreferencia } from "@olula/lib/usePreferencia.ts";
 import { FactoryCtx } from "@olula/lib/factory_ctx.tsx";
@@ -47,7 +47,7 @@ export const MenuLateral = () => {
   useTComponentes();
   const control = useMenuControl();
   const esMovil = useEsMovil();
-  const { menu, urlActual, favoritos, recientes } = usePantallasMenu();
+  const { menu, conSesion, urlActual, favoritos, recientes } = usePantallasMenu();
   const [filtro, setFiltro] = useState("");
   const [gruposAbiertos, setGruposAbiertos] = usePreferencia<
     Record<string, boolean>
@@ -78,8 +78,7 @@ export const MenuLateral = () => {
     };
   }, [flyout]);
 
-  const visible = (e: ElementoMenu) =>
-    (!e.regla || puedeAlguna(e.regla)) && pluginsActivos(e) && disponibleEnSaas(e);
+  const visible = (e: ElementoMenu) => visibleEnMenu(e, puedeAlguna, conSesion);
   const grupos: Grupo[] = menu.filter(visible).flatMap((e): Grupo[] => {
     if (!esPadre(e)) {
       const hoja = e as ElementoMenuHijo;
@@ -356,7 +355,8 @@ export const MenuLateral = () => {
     </nav>
   );
 
-  if (!expandido && ocultoAlPlegar) {
+  // Sin sesión y sin entradas públicas (p. ej. en el login) no hay menú que enseñar.
+  if ((!expandido && ocultoAlPlegar) || (!conSesion && grupos.length === 0)) {
     return <menu-lateral data-modo="oculto" />;
   }
 
