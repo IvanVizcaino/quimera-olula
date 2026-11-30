@@ -52,9 +52,11 @@ export const MenuLateral = () => {
   const [gruposAbiertos, setGruposAbiertos] = usePreferencia<
     Record<string, boolean>
   >("menu.lateral.grupos-abiertos", {});
-  const [flyout, setFlyout] = useState<{ grupo: string; top: number } | null>(
-    null
-  );
+  // Posición del desplegable respecto al carril: bajo el icono, o por encima si el
+  // icono está en la mitad inferior (así no se sale de la pantalla).
+  const [flyout, setFlyout] = useState<
+    { grupo: string; top?: number; bottom?: number } | null
+  >(null);
   const refCarril = useRef<HTMLElement>(null);
 
   const { app } = useContext(FactoryCtx);
@@ -271,6 +273,15 @@ export const MenuLateral = () => {
   // El carril sigue el mismo orden que el menú expandido (por áreas).
   const gruposCarril = agruparPorArea(grupos).flatMap((a) => a.grupos);
 
+  const posicionFlyout = (grupo: string, boton: HTMLElement) => {
+    const carril = refCarril.current?.getBoundingClientRect();
+    const icono = boton.getBoundingClientRect();
+    if (!carril) return { grupo, top: 0 };
+    return icono.top - carril.top > carril.height / 2
+      ? { grupo, bottom: carril.bottom - icono.bottom }
+      : { grupo, top: icono.top - carril.top };
+  };
+
   const renderCarril = () => (
     <nav className="menu-carril" aria-label={t("ui.menu.menuPrincipal")} ref={refCarril}>
       <button
@@ -283,6 +294,8 @@ export const MenuLateral = () => {
         <QIcono nombre="buscar" tamaño="md" />
       </button>
       <span className="menu-carril-separador" aria-hidden="true" />
+      {/* Solo los grupos hacen scroll: búsqueda y expandir quedan siempre a la vista. */}
+      <div className="menu-carril-grupos" onScroll={() => setFlyout(null)}>
       {gruposCarril.map((g) =>
         g.url ? (
           <Link
@@ -309,7 +322,7 @@ export const MenuLateral = () => {
               setFlyout(
                 flyout?.grupo === g.nombre
                   ? null
-                  : { grupo: g.nombre, top: e.currentTarget.offsetTop }
+                  : posicionFlyout(g.nombre, e.currentTarget)
               )
             }
           >
@@ -317,6 +330,7 @@ export const MenuLateral = () => {
           </button>
         )
       )}
+      </div>
       <button
         type="button"
         className="menu-carril-boton menu-carril-expandir"
@@ -331,7 +345,7 @@ export const MenuLateral = () => {
           className="menu-flyout"
           role="dialog"
           aria-label={nombreMenu(grupoFlyout.nombre)}
-          style={{ top: flyout.top }}
+          style={{ top: flyout.top, bottom: flyout.bottom }}
         >
           <span className="menu-flyout-titulo">{nombreMenu(grupoFlyout.nombre)}</span>
           <ul>
