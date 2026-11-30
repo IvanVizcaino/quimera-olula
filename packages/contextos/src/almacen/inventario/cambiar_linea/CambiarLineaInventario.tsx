@@ -5,15 +5,15 @@ import { EmitirEvento } from "@olula/lib/diseño.js";
 import { useForm } from "@olula/lib/useForm.js";
 import { useModelo } from "@olula/lib/useModelo.ts";
 import { useCallback, useMemo } from "react";
-import { metaNuevaLineaInventario } from "../crear_linea/crear_linea.ts";
 import { Inventario, LineaInventario } from "../diseño.ts";
-import { cambiarLineaInventario } from "../infraestructura.ts";
-import { lineaACambios } from "./cambiar_linea.ts";
+import { patchLineaInventario } from "../infraestructura.ts";
+import { avisoLecturas, lineaACambios, metaCambiosLineaInventario } from "./cambiar_linea.ts";
+import { useTAlmacen } from "../../i18n/index.ts";
 
 /**
- * Cambia la cantidad contada (y el motivo) de una línea. El servidor no
- * tiene edición de líneas: se borra y se crea de nuevo (ver
- * `cambiarLineaInventario`).
+ * Cambia la cantidad contada, el motivo y la ubicación de una línea con un
+ * solo `PATCH`: la línea conserva sus lecturas de fichero y el servidor
+ * recalcula el stock.
  */
 export const CambiarLineaInventario = ({
     inventario,
@@ -24,12 +24,13 @@ export const CambiarLineaInventario = ({
     linea: LineaInventario;
     publicar: EmitirEvento;
 }) => {
+    const t = useTAlmacen();
     const inicial = useMemo(() => lineaACambios(linea), [linea]);
 
-    const { modelo, uiProps, valido } = useModelo(metaNuevaLineaInventario, inicial);
+    const { modelo, uiProps, valido } = useModelo(metaCambiosLineaInventario, inicial);
 
     const cambiar_ = useCallback(async () => {
-        const id = await cambiarLineaInventario(inventario.id, linea, modelo);
+        const id = await patchLineaInventario(inventario.id, linea, modelo);
         publicar("linea_cambiada", id);
     }, [inventario.id, linea, modelo, publicar]);
 
@@ -44,22 +45,24 @@ export const CambiarLineaInventario = ({
         <QModal
             abierto={true}
             nombre="cambiarLineaInventario"
-            titulo={`Cambiar línea de ${linea.articuloId}`}
+            titulo={t("inventario.cambiarLineaDeArticuloid", { articuloId: linea.articuloId })}
             onCerrar={cancelar}
         >
             <div className="CambiarLineaInventario">
                 <quimera-formulario>
-                    <QInput label="Artículo" nombre="articulo" valor={`${linea.articuloId} ${linea.descripcion ?? ""}`.trim()} soloLectura />
-                    <QInput label="Cantidad contada" {...uiProps("cantidad")} />
-                    <QInput label="Motivo" {...uiProps("motivo")} />
+                    <QInput label={t("inventario.articulo")} nombre="articulo" valor={`${linea.articuloId} ${linea.descripcion ?? ""}`.trim()} soloLectura />
+                    <QInput label={t("inventario.cantidadContada")} {...uiProps("cantidad")} />
+                    <QInput label={t("inventario.motivo")} {...uiProps("motivo")} />
+                    <QInput label={t("inventario.ubicacion")} {...uiProps("ubicacion")} />
                 </quimera-formulario>
-                <p className="aviso-inventario">
-                    La línea se borra y se crea de nuevo con la cantidad indicada; si venía de un
-                    fichero, se pierden sus lecturas.
-                </p>
+                {linea.lecturas > 0 && (
+                    <p className="aviso-inventario">
+                        {avisoLecturas(linea.lecturas)}
+                    </p>
+                )}
                 <div className="botones maestro-botones">
                     <QBoton onClick={cambiar} deshabilitado={!valido}>
-                        Cambiar
+                        {t("inventario.cambiar")}
                     </QBoton>
                 </div>
             </div>

@@ -28,6 +28,11 @@ export const menuAlmacen = {
         url: "/almacen/informe_inventario_valorado",
         regla: "almacen.informe_inventario_valorado",
     },
+    "Almacén/Lotes": {
+        alias: ["lotes", "caducidades", "revisar lotes", "trazabilidad"],
+        url: "/almacen/lotes",
+        regla: "almacen.lote",
+    },
     "Almacén/Transferencias de Stock": { url: "/almacen/transferencias", regla: "almacen.transferencia_stock.leer" },
     // Operación
     "Almacén/Órdenes": { url: "/almacen/ordenes", regla: "almacen.orden.leer", plugin: "sga" },
@@ -49,5 +54,12 @@ export const menuAlmacen = {
         url: "/almacen/configuracion",
         regla: "almacen.tipo_ubicacion",
         plugin: "sga",
+    },
+    // Impresoras de etiquetas de red: solo con el plugin impresion activo.
+    "Almacén/Impresoras de etiquetas": {
+        alias: ["impresoras", "etiquetadoras", "zpl"],
+        url: "/almacen/impresoras",
+        regla: "almacen.impresora",
+        plugin: "impresion",
     },
 };

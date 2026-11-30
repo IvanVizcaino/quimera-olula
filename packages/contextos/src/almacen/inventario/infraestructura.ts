@@ -6,8 +6,8 @@ import {
 import { RestAPI } from "@olula/lib/api/rest_api.ts";
 import {
     ArticuloLeido,
-    CambiarLineaInventario,
     CambiosInventario,
+    CambiosLineaInventario,
     DeleteInventario,
     DeleteLineaInventario,
     GetInventario,
@@ -18,12 +18,14 @@ import {
     LineaRechazada,
     OpcionesCargaFichero,
     PatchInventario,
+    PatchLineaInventario,
     PatchRegularizarRestoInventario,
     PostFicheroInventario,
     PostInventario,
     PostLineaInventario,
     ResultadoCargaFichero,
 } from "./diseño.ts";
+import { tAlmacen } from "../i18n/index.ts";
 
 const baseUrl = `/almacen/inventario`;
 
@@ -69,7 +71,7 @@ export const postInventario: PostInventario = async (nuevo) => {
             hora: nuevo.hora,
             observaciones: nuevo.observaciones || null,
         },
-        "Error al crear el inventario"
+        tAlmacen("inventario.errorAlCrearElInventario")
     );
     return respuesta.id;
 };
@@ -78,12 +80,12 @@ export const patchInventario: PatchInventario = async (id, cambios) => {
     await RestAPI.patch(
         `${baseUrl}/${id}`,
         cambiosInventarioAApi(cambios),
-        "Error al actualizar el inventario"
+        tAlmacen("inventario.errorAlActualizarElInventario")
     );
 };
 
 export const deleteInventario: DeleteInventario = async (id) => {
-    await RestAPI.delete(`${baseUrl}/${id}`, "Error al borrar el inventario");
+    await RestAPI.delete(`${baseUrl}/${id}`, tAlmacen("inventario.errorAlBorrarElInventario"));
 };
 
 export const getLineasInventario: GetLineasInventario = async (id) => {
@@ -107,7 +109,7 @@ export const postLineaInventario: PostLineaInventario = async (id, linea) => {
             cantidad: linea.cantidad,
             motivo: linea.motivo || null,
         },
-        "Error al crear la línea de inventario"
+        tAlmacen("inventario.errorAlCrearLaLineaDe")
     );
     return respuesta.id;
 };
@@ -115,19 +117,36 @@ export const postLineaInventario: PostLineaInventario = async (id, linea) => {
 export const deleteLineaInventario: DeleteLineaInventario = async (id, lineaId) => {
     await RestAPI.delete(
         `${baseUrl}/${id}/linea/${lineaId}`,
-        "Error al borrar la línea de inventario"
+        tAlmacen("inventario.errorAlBorrarLaLineaDe")
     );
 };
 
 /**
- * Una línea no se puede cambiar en el servidor (Eneboo tampoco deja cambiar
- * la cantidad en edición): se borra y se vuelve a crear con la nueva
- * cantidad, con lo que el stock se recalcula igual. Las lecturas de fichero
- * de esa línea se pierden con el borrado.
+ * Cuerpo del `PATCH` de una línea: solo lo que cambia. Motivo y ubicación
+ * vacíos se envían como null (se vacían).
  */
-export const cambiarLineaInventario: CambiarLineaInventario = async (id, linea, cambios) => {
-    await deleteLineaInventario(id, linea.id);
-    return postLineaInventario(id, { ...cambios, articuloId: linea.articuloId });
+export const cambiosLineaAApi = (linea: LineaInventario, cambios: CambiosLineaInventario) => {
+    const api: { cantidad?: number; motivo?: string | null; ubicacion?: string | null } = {};
+    if (Number(cambios.cantidad) !== linea.cantidadFinal) api.cantidad = Number(cambios.cantidad);
+    const motivo = cambios.motivo.trim() || null;
+    if (motivo !== (linea.motivo ?? null)) api.motivo = motivo;
+    const ubicacion = cambios.ubicacion.trim() || null;
+    if (ubicacion !== (linea.ubicacion ?? null)) api.ubicacion = ubicacion;
+    return api;
+};
+
+/**
+ * Cambia la línea en el servidor en una sola operación: conserva sus lecturas
+ * de fichero (si la cantidad ya no es su suma, el servidor añade una lectura
+ * de ajuste) y recalcula el stock.
+ */
+export const patchLineaInventario: PatchLineaInventario = async (id, linea, cambios) => {
+    await RestAPI.patch(
+        `${baseUrl}/${id}/linea/${linea.id}`,
+        cambiosLineaAApi(linea, cambios),
+        tAlmacen("inventario.errorAlCambiarLaLineaDe")
+    );
+    return linea.id;
 };
 
 interface ArticuloLeidoApi {
@@ -179,7 +198,7 @@ export const postFicheroInventario: PostFicheroInventario = async (id, fichero, 
     const respuesta = await RestAPI.query<FormData, ResultadoCargaFicheroApi>(
         `${baseUrl}/${id}/fichero`,
         cargaFicheroAFormData(fichero, opciones),
-        "Error al cargar el fichero de inventario"
+        tAlmacen("inventario.errorAlCargarElFicheroDe")
     );
     return resultadoCargaFicheroDesdeApi(respuesta);
 };
@@ -188,7 +207,7 @@ export const patchRegularizarRestoInventario: PatchRegularizarRestoInventario = 
     const respuesta = await RestAPI.patch(
         `${baseUrl}/${id}/regularizar_resto`,
         {},
-        "Error al regularizar el resto del inventario"
+        tAlmacen("inventario.errorAlRegularizarElRestoDel")
     ) as unknown as { lineas: number };
     return respuesta.lineas;
 };

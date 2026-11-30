@@ -13,6 +13,7 @@ import {
     StockItem,
     StockUbicacion,
 } from "./diseño.ts";
+import { tAlmacen } from "../i18n/index.ts";
 
 const baseUrlStock = `/almacen/stock`;
 const baseUrlRegularizacion = `/almacen/regularizacion_stock`;
@@ -84,6 +85,8 @@ export interface RegularizacionStockApi {
     cantidad_final: number;
     motivo: string | null;
     inventario_id: string | null;
+    lecturas?: number;
+    ubicacion?: string | null;
 }
 
 export const regularizacionStockDesdeApi = (api: RegularizacionStockApi): RegularizacionStock => ({
@@ -98,6 +101,8 @@ export const regularizacionStockDesdeApi = (api: RegularizacionStockApi): Regula
     cantidadFinal: api.cantidad_final,
     motivo: api.motivo,
     inventarioId: api.inventario_id,
+    lecturas: api.lecturas ?? 0,
+    ubicacion: api.ubicacion ?? null,
 });
 
 /** Fecha local (no UTC) en formato ISO "AAAA-MM-DD". */
@@ -131,11 +136,11 @@ export const postRegularizacionStock: PostRegularizacionStock = async (stock, nu
             hora: nueva.hora,
             motivo: nueva.motivo || null,
         },
-        "Error al regularizar el stock"
+        tAlmacen("stock.errorAlRegularizarElStock")
     );
     return respuesta.id;
 };
 
 export const deleteRegularizacionStock: DeleteRegularizacionStock = async (id) => {
-    await RestAPI.delete(`${baseUrlRegularizacion}/${id}`, "Error al borrar la regularización");
+    await RestAPI.delete(`${baseUrlRegularizacion}/${id}`, tAlmacen("stock.errorAlBorrarLaRegularizacion"));
 };
